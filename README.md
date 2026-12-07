@@ -1,27 +1,25 @@
 # GoDaddy Dynamic DNS for Home Assistant
 
-[![Latest release](https://img.shields.io/github/v/release/bditter/ha-godaddy-dynamic-dns?display_name=tag&sort=semver)](https://github.com/bditter/ha-godaddy-dynamic-dns/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/woisy00/ha-godaddy-dynamic-dns?display_name=tag&sort=semver)](https://github.com/woisy00/ha-godaddy-dynamic-dns/releases/latest)
 [![HACS custom repository](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories/)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Custom%20Integration-41BDF5.svg)](https://www.home-assistant.io/)
-[![Release workflow](https://github.com/bditter/ha-godaddy-dynamic-dns/actions/workflows/release.yml/badge.svg)](https://github.com/bditter/ha-godaddy-dynamic-dns/actions/workflows/release.yml)
+[![Release workflow](https://github.com/woisy00/ha-godaddy-dynamic-dns/actions/workflows/release.yml/badge.svg)](https://github.com/woisy00/ha-godaddy-dynamic-dns/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A Home Assistant custom integration that synchronizes GoDaddy `A` records
-with the public WAN address reported by a Sophos Firewall.
+with the public IPv4 address from a selected Home Assistant entity.
 
 ## Features
 
-- Reads the WAN IPv4 address through the Sophos XML API.
-- Stores the last observed WAN address.
-- Contacts GoDaddy only after the WAN address changes or an update remains
+- Reads the public IPv4 address from a selected Home Assistant entity.
+- Stores the last observed public address.
+- Contacts GoDaddy only after the public IP address changes or an update remains
   pending.
 - Reads the first configured record directly from GoDaddy instead of using
   local DNS.
 - Updates every configured record.
 - Supports managed update records across multiple GoDaddy domains.
 - Provides configurable polling interval and DNS TTL.
-- Supports public certificates, private certificate authorities, and optional
-  TLS verification.
 - Provides an independent ipify-based internet connectivity sensor.
 - Includes manual check and force-update buttons.
 
@@ -30,7 +28,7 @@ with the public WAN address reported by a Sophos Firewall.
 ### HACS custom repository
 
 1. Open HACS.
-2. Add `https://github.com/bditter/ha-godaddy-dynamic-dns` as a custom
+2. Add `https://github.com/woisy00/ha-godaddy-dynamic-dns` as a custom
    integration repository.
 3. Install **GoDaddy Dynamic DNS for Home Assistant**.
 4. Restart Home Assistant.
@@ -61,21 +59,16 @@ Search for **GoDaddy Dynamic DNS for Home Assistant**.
 
 The setup flow requests:
 
-- Sophos Firewall base URL
-- Sophos API username and password
-- WAN interface name
-- TLS verification preference
-- Optional private CA certificate path
+- Public IP entity
 - GoDaddy API URL, key, and secret
 - Records to update
 - Polling interval
 - DNS TTL
 
-No firewall address, interface, credentials, or record target is preconfigured.
+No public IP entity or record target is preconfigured.
 
 After setup, open the integration's **Configure** dialog to change any of the
-same settings without deleting the service. The stored firewall and GoDaddy
-secret values are shown in password fields so they can be reviewed or edited.
+same settings without deleting the service.
 
 Managed records can be added, edited, or deleted in **Configure**. Enter one
 full hostname per line. Since only `A` records are supported, the record type
@@ -83,52 +76,41 @@ is implied.
 
 ```text
 plex.example.net
-firewall.example.net
+camera.example.net
 espforge.lab.example
 ai.lab.example
 ```
 
-The first hostname in the list is the GoDaddy comparison anchor. If the WAN IP
-changes and that first record does not match the new WAN IP, all configured
+The first hostname in the list is the GoDaddy comparison anchor. If the public IP
+changes and that first record does not match the new public IP, all configured
 records are updated.
 
 Only IPv4 `A` records are currently supported. Existing installations are
 migrated from the old target-domain layout to full hostnames automatically.
 
-## Private CA certificates
-
-For a firewall certificate issued by a private CA:
-
-1. Export the issuing CA certificate in PEM format.
-2. Upload it to Home Assistant, for example as `/ssl/firewall-ca.pem`.
-3. Keep **Verify firewall TLS certificate** enabled.
-4. Enter `/ssl/firewall-ca.pem` as the firewall CA certificate path.
-
-This trusts the private CA only for this integration's firewall connection.
-
 ## Operation
 
 During each polling interval:
 
-1. Read the Sophos WAN address.
+1. Read the state of the selected public IP entity.
 2. Check ipify for the independent **Internet online** sensor.
-3. Compare the WAN address with the integration's stored value.
-4. Stop without contacting GoDaddy when the WAN address is unchanged.
+3. Compare the public IP address with the integration's stored value.
+4. Stop without contacting GoDaddy when the public IP address is unchanged.
 5. When changed, read the first configured record directly from GoDaddy.
 6. Update all configured records when the first configured record differs.
 7. Retain a pending change and retry if GoDaddy is unavailable.
 
 **Check now** runs the normal polling flow immediately.
 
-**Force update** writes the current Sophos WAN address to every configured
+**Force update** writes the current public IP address to every configured
 record without first reading the primary record from GoDaddy.
 
 ## Entities
 
 Sensors:
 
-- WAN IP address
-- Previous WAN IP address
+- Public IP address
+- Previous public IP address
 - GoDaddy A record IP address
 - Last update time
 - Last update result
@@ -141,7 +123,7 @@ Binary sensors:
 
 - GoDaddy record in sync
 - Internet online
-- Firewall API available
+- Public IP entity available
 - GoDaddy API available
 
 Buttons:
@@ -156,14 +138,11 @@ branding requires Home Assistant 2026.3 or newer.
 
 ## Security
 
-- Use a dedicated, least-privilege Sophos API account.
-- Keep TLS verification enabled whenever possible.
 - Credentials are redacted from Home Assistant diagnostics.
-- The Sophos XML request is sent in the HTTPS request body rather than the URL.
 
 ## Version
 
-Current release: `1.3.0`
+Current release: `1.4.0`
 
 ## License
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 from datetime import timedelta
 import logging
 
@@ -15,6 +16,7 @@ from homeassistant.util import dt as dt_util
 from .api import DynamicDnsApi, DynamicDnsApiError, DynamicDnsAuthError
 from .const import (
     CONF_ADDITIONAL_RECORDS,
+    CONF_PUBLIC_IP_ENTITY,
     CONF_SCAN_INTERVAL,
     CONF_TTL,
     DEFAULT_SCAN_INTERVAL,
@@ -78,20 +80,31 @@ class DynamicDnsCoordinator(DataUpdateCoordinator[DynamicDnsState]):
             state_changed = False
             internet_task = asyncio.create_task(self.api.async_check_internet())
             try:
-                selected_ip = await self.api.async_get_firewall_ip()
-            except DynamicDnsApiError:
+                entity_id = self.entry.data[CONF_PUBLIC_IP_ENTITY]
+                entity_state = self.hass.states.get(entity_id)
+                if entity_state is None or entity_state.state in ("unknown", "unavailable"):
+                    raise DynamicDnsApiError(
+                        f"Public IP entity '{entity_id}' is unavailable"
+                    )
+                address = ipaddress.ip_address(entity_state.state.strip())
+                if address.version != 4 or not address.is_global:
+                    raise DynamicDnsApiError(
+                        f"Public IP entity '{entity_id}' does not contain a public IPv4 address"
+                    )
+                selected_ip = str(address)
+            except (KeyError, ValueError, DynamicDnsApiError):
                 self.state.internet_available = await internet_task
-                self.state.firewall_available = False
-                self.state.last_update_result = "Sophos WAN IP unavailable"
+                self.state.public_ip_entity_available = False
+                self.state.last_update_result = "Public IP entity unavailable"
                 return self.state
 
             self.state.internet_available = await internet_task
-            self.state.firewall_available = True
-            self.state.public_ip_source = "Sophos firewall"
-            if selected_ip != self.state.wan_ip:
-                if self.state.wan_ip:
-                    self.state.previous_wan_ip = self.state.wan_ip
-                self.state.wan_ip = selected_ip
+            self.state.public_ip_entity_available = True
+            self.state.public_ip_source = entity_id
+            if selected_ip != self.state.public_ip:
+                if self.state.public_ip:
+                    self.state.previous_public_ip = self.state.public_ip
+                self.state.public_ip = selected_ip
                 self.state.last_ip_change_time = now
                 self.state.pending_ip = selected_ip
                 self.state.dns_in_sync = False
@@ -107,7 +120,7 @@ class DynamicDnsCoordinator(DataUpdateCoordinator[DynamicDnsState]):
                     self.state.dns_addresses = [selected_ip]
                     self.state.dns_in_sync = True
             elif self.state.pending_ip != selected_ip:
-                self.state.last_update_result = "WAN IP unchanged"
+                self.state.last_update_result = "Public IP unchanged"
             else:
                 primary_record = self._records()[0]
                 try:

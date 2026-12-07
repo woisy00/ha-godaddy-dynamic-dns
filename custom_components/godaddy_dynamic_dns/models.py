@@ -20,13 +20,13 @@ class RecordSpec:
 class DynamicDnsState:
     """Current and persisted integration state."""
 
-    wan_ip: str | None = None
-    previous_wan_ip: str | None = None
+    public_ip: str | None = None
+    previous_public_ip: str | None = None
     dns_record_ip: str | None = None
     dns_addresses: list[str] = field(default_factory=list)
     dns_in_sync: bool = False
     internet_available: bool = False
-    firewall_available: bool = False
+    public_ip_entity_available: bool = False
     godaddy_api_available: bool | None = None
     last_check_time: datetime | None = None
     last_update_time: datetime | None = None
@@ -34,7 +34,7 @@ class DynamicDnsState:
     last_ip_change_time: datetime | None = None
     records_updated: int = 0
     total_updates_performed: int = 0
-    public_ip_source: str = "Sophos firewall"
+    public_ip_source: str = "Not configured"
     pending_ip: str | None = None
 
     def to_store(self) -> dict[str, Any]:
@@ -51,6 +51,12 @@ class DynamicDnsState:
         if not data:
             return cls()
         clean = {key: value for key, value in data.items() if key in cls.__dataclass_fields__}
+        if "public_ip" not in clean and data.get("wan_ip"):
+            clean["public_ip"] = data["wan_ip"]
+        if "previous_public_ip" not in clean and data.get("previous_wan_ip"):
+            clean["previous_public_ip"] = data["previous_wan_ip"]
+        if "public_ip_entity_available" not in clean and "firewall_available" in data:
+            clean["public_ip_entity_available"] = data["firewall_available"]
         for key in ("last_check_time", "last_update_time", "last_ip_change_time"):
             if clean.get(key):
                 clean[key] = datetime.fromisoformat(clean[key])

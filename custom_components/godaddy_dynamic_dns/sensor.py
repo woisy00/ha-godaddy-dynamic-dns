@@ -30,15 +30,15 @@ class DynamicDnsSensorDescription(SensorEntityDescription):
 
 SENSORS = (
     DynamicDnsSensorDescription(
-        key="wan_ip",
-        translation_key="wan_ip",
-        value_fn=lambda state: state.wan_ip,
+        key="public_ip",
+        translation_key="public_ip",
+        value_fn=lambda state: state.public_ip,
     ),
     DynamicDnsSensorDescription(
-        key="previous_wan_ip",
-        translation_key="previous_wan_ip",
+        key="previous_public_ip",
+        translation_key="previous_public_ip",
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda state: state.previous_wan_ip,
+        value_fn=lambda state: state.previous_public_ip,
     ),
     DynamicDnsSensorDescription(
         key="dns_record_ip",

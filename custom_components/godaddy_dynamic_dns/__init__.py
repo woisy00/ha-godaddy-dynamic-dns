@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import DynamicDnsApi
@@ -13,11 +13,8 @@ from .const import (
     CONF_API_SECRET,
     CONF_ADDITIONAL_RECORDS,
     CONF_CONFIG_SCHEMA_VERSION,
-    CONF_FIREWALL_BASE_URL,
-    CONF_FIREWALL_CA_PATH,
-    CONF_FIREWALL_INTERFACE,
     CONF_GODADDY_API_URL,
-    CONF_VERIFY_SSL,
+    CONF_PUBLIC_IP_ENTITY,
     CONFIG_SCHEMA_FQDN_RECORDS,
     PLATFORMS,
 )
@@ -30,8 +27,8 @@ type DynamicDnsConfigEntry = ConfigEntry[DynamicDnsCoordinator]
 async def async_migrate_entry(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> bool:
-    """Migrate legacy target-domain configuration to FQDN record lines."""
-    if entry.data.get(CONF_CONFIG_SCHEMA_VERSION) == CONFIG_SCHEMA_FQDN_RECORDS:
+    """Migrate legacy configuration to FQDN records and entity-based IP lookup."""
+    if entry.data.get(CONF_CONFIG_SCHEMA_VERSION) == CONFIG_SCHEMA_FQDN_RECORDS and CONF_PUBLIC_IP_ENTITY in entry.data:
         return True
 
     records = format_config_records_for_display(
@@ -43,10 +40,19 @@ async def async_migrate_entry(
             entry.data.get(CONF_ADDITIONAL_RECORDS, ""),
         ),
     )
-    data = {
-        **entry.data,
-        CONF_CONFIG_SCHEMA_VERSION: CONFIG_SCHEMA_FQDN_RECORDS,
-    }
+    data = dict(entry.data)
+    for legacy_key in (
+        "firewall_base_url",
+        "firewall_ca_path",
+        "firewall_username",
+        "firewall_password",
+        "firewall_interface",
+        "verify_ssl",
+        "username",
+        "password",
+    ):
+        data.pop(legacy_key, None)
+    data[CONF_CONFIG_SCHEMA_VERSION] = CONFIG_SCHEMA_FQDN_RECORDS
     options = {
         **entry.options,
         CONF_ADDITIONAL_RECORDS: records,
@@ -59,14 +65,12 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: DynamicDnsConfigEntry
 ) -> bool:
     """Set up GoDaddy Dynamic DNS from a config entry."""
+    if not entry.data.get(CONF_PUBLIC_IP_ENTITY):
+        raise ConfigEntryError(
+            "A public IP entity is required. Reconfigure the integration and select a sensor."
+        )
     api = DynamicDnsApi(
         async_get_clientsession(hass),
-        firewall_base_url=entry.data[CONF_FIREWALL_BASE_URL],
-        firewall_ca_path=entry.data.get(CONF_FIREWALL_CA_PATH, ""),
-        firewall_username=entry.data[CONF_USERNAME],
-        firewall_password=entry.data[CONF_PASSWORD],
-        firewall_interface=entry.data[CONF_FIREWALL_INTERFACE],
-        verify_ssl=entry.data[CONF_VERIFY_SSL],
         godaddy_api_url=entry.data[CONF_GODADDY_API_URL],
         api_key=entry.data[CONF_API_KEY],
         api_secret=entry.data[CONF_API_SECRET],

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import asyncio
+import ipaddress
 from typing import Any
 
 import voluptuous as vol
@@ -13,37 +13,27 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlowWithReload,
 )
-from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import (
-    DynamicDnsApi,
-    DynamicDnsApiError,
-    DynamicDnsAuthError,
-    DynamicDnsCertificateError,
-)
+from .api import DynamicDnsApi, DynamicDnsApiError, DynamicDnsAuthError
 from .const import (
     CONF_ADDITIONAL_RECORDS,
     CONF_API_KEY,
     CONF_API_SECRET,
     CONF_CONFIG_SCHEMA_VERSION,
-    CONF_FIREWALL_BASE_URL,
-    CONF_FIREWALL_CA_PATH,
-    CONF_FIREWALL_INTERFACE,
     CONF_GODADDY_API_URL,
     CONF_PRIMARY_RECORD_NAME,
     CONF_PRIMARY_RECORD_TYPE,
+    CONF_PUBLIC_IP_ENTITY,
     CONF_SCAN_INTERVAL,
     CONF_TARGET_DOMAIN,
     CONF_TTL,
-    CONF_VERIFY_SSL,
     DEFAULT_GODADDY_API_URL,
     DEFAULT_PRIMARY_RECORD_TYPE,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_TTL,
-    DEFAULT_VERIFY_SSL,
     DOMAIN,
     CONFIG_SCHEMA_FQDN_RECORDS,
 )
@@ -78,16 +68,11 @@ def _data_schema(defaults: dict[str, Any]) -> vol.Schema:
     """Build the setup/reconfigure schema."""
     return vol.Schema(
         {
-            _required(CONF_FIREWALL_BASE_URL, defaults): selector.TextSelector(
-                selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
-            ),
-            _required(CONF_USERNAME, defaults): selector.TextSelector(),
-            _required(CONF_PASSWORD, defaults): _text_password(),
-            _required(CONF_FIREWALL_INTERFACE, defaults): selector.TextSelector(),
             _required(
-                CONF_VERIFY_SSL, defaults, DEFAULT_VERIFY_SSL
-            ): selector.BooleanSelector(),
-            _optional(CONF_FIREWALL_CA_PATH, defaults): selector.TextSelector(),
+                CONF_PUBLIC_IP_ENTITY, defaults
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain=["sensor"])
+            ),
             _required(
                 CONF_GODADDY_API_URL, defaults, DEFAULT_GODADDY_API_URL
             ): selector.TextSelector(
@@ -112,16 +97,11 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
     """Build the existing-entry maintenance schema."""
     return vol.Schema(
         {
-            _required(CONF_FIREWALL_BASE_URL, defaults): selector.TextSelector(
-                selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
-            ),
-            _required(CONF_USERNAME, defaults): selector.TextSelector(),
-            _required(CONF_PASSWORD, defaults): _text_password(),
-            _required(CONF_FIREWALL_INTERFACE, defaults): selector.TextSelector(),
             _required(
-                CONF_VERIFY_SSL, defaults, DEFAULT_VERIFY_SSL
-            ): selector.BooleanSelector(),
-            _optional(CONF_FIREWALL_CA_PATH, defaults): selector.TextSelector(),
+                CONF_PUBLIC_IP_ENTITY, defaults
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain=["sensor"])
+            ),
             _required(
                 CONF_GODADDY_API_URL, defaults, DEFAULT_GODADDY_API_URL
             ): selector.TextSelector(
@@ -152,12 +132,7 @@ def _maintenance_data(
 
     data_keys = {
         CONF_CONFIG_SCHEMA_VERSION,
-        CONF_FIREWALL_BASE_URL,
-        CONF_USERNAME,
-        CONF_PASSWORD,
-        CONF_FIREWALL_INTERFACE,
-        CONF_VERIFY_SSL,
-        CONF_FIREWALL_CA_PATH,
+        CONF_PUBLIC_IP_ENTITY,
         CONF_GODADDY_API_URL,
         CONF_API_KEY,
         CONF_API_SECRET,
@@ -177,39 +152,42 @@ def _first_record_title(records_value: str) -> str:
     return f"{record.name}.{record.domain}"
 
 
+def _public_ip_from_entity(hass: HomeAssistant, entity_id: str) -> str:
+    """Read and validate the public IPv4 address from a Home Assistant entity."""
+    state = hass.states.get(entity_id)
+    if state is None or state.state in ("unknown", "unavailable"):
+        raise DynamicDnsApiError(f"Entity '{entity_id}' is unavailable")
+    try:
+        address = ipaddress.ip_address(state.state.strip())
+    except ValueError as err:
+        raise DynamicDnsApiError(
+            f"Entity '{entity_id}' does not contain a valid IP address"
+        ) from err
+    if address.version != 4 or not address.is_global:
+        raise DynamicDnsApiError(
+            f"Entity '{entity_id}' does not contain a public IPv4 address"
+        )
+    return str(address)
+
+
 async def _validate_input(hass: HomeAssistant, data: dict[str, Any]) -> None:
-    """Validate the firewall, record syntax, and GoDaddy credentials."""
+    """Validate the public IP entity, record syntax, and GoDaddy credentials."""
+    _public_ip_from_entity(hass, data[CONF_PUBLIC_IP_ENTITY])
     records = parse_fqdn_records(data.get(CONF_ADDITIONAL_RECORDS, ""))
     primary_record = records[0]
     api = DynamicDnsApi(
         async_get_clientsession(hass),
-        firewall_base_url=data[CONF_FIREWALL_BASE_URL],
-        firewall_ca_path=data.get(CONF_FIREWALL_CA_PATH, ""),
-        firewall_username=data[CONF_USERNAME],
-        firewall_password=data[CONF_PASSWORD],
-        firewall_interface=data[CONF_FIREWALL_INTERFACE],
-        verify_ssl=data[CONF_VERIFY_SSL],
         godaddy_api_url=data[CONF_GODADDY_API_URL],
         api_key=data[CONF_API_KEY],
         api_secret=data[CONF_API_SECRET],
     )
-    firewall_result, godaddy_result = await asyncio.gather(
-        api.async_get_firewall_ip(),
-        api.async_get_record(
-            primary_record.domain,
-            primary_record.record_type,
-            primary_record.name,
-        ),
-        return_exceptions=True,
+    godaddy_result = await api.async_get_record(
+        primary_record.domain,
+        primary_record.record_type,
+        primary_record.name,
     )
     if isinstance(godaddy_result, DynamicDnsAuthError):
         raise godaddy_result
-    if isinstance(firewall_result, DynamicDnsCertificateError):
-        raise firewall_result
-    if isinstance(firewall_result, Exception):
-        raise DynamicDnsApiError(str(firewall_result))
-    if isinstance(godaddy_result, Exception):
-        raise DynamicDnsApiError(str(godaddy_result))
 
 
 class DynamicDnsConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -226,8 +204,6 @@ class DynamicDnsConfigFlow(ConfigFlow, domain=DOMAIN):
                 await _validate_input(self.hass, user_input)
             except DynamicDnsAuthError:
                 errors["base"] = "invalid_auth"
-            except DynamicDnsCertificateError:
-                errors["base"] = "invalid_firewall_certificate"
             except ValueError:
                 errors["base"] = "invalid_records"
             except DynamicDnsApiError:
@@ -263,8 +239,6 @@ class DynamicDnsConfigFlow(ConfigFlow, domain=DOMAIN):
                 await _validate_input(self.hass, user_input)
             except DynamicDnsAuthError:
                 errors["base"] = "invalid_auth"
-            except DynamicDnsCertificateError:
-                errors["base"] = "invalid_firewall_certificate"
             except ValueError:
                 errors["base"] = "invalid_records"
             except DynamicDnsApiError:
@@ -309,8 +283,6 @@ class DynamicDnsOptionsFlow(OptionsFlowWithReload):
                 await _validate_input(self.hass, validation_data)
             except DynamicDnsAuthError:
                 errors["base"] = "invalid_auth"
-            except DynamicDnsCertificateError:
-                errors["base"] = "invalid_firewall_certificate"
             except ValueError:
                 errors["base"] = "invalid_records"
             except DynamicDnsApiError:

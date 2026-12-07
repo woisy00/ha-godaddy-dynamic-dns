@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- Replace Sophos firewall discovery with a selectable public IP Home Assistant entity.
+- Remove firewall URL, credentials, interface, TLS, and private CA settings.
+- Rename WAN IP entities and state fields to public IP terminology.
+
 ## 1.3.0
 
 - Replace target-domain and primary-record UI with a single FQDN managed-record
@@ -37,7 +43,7 @@
 ## 1.0.0
 
 - Initial public release.
-- Reads WAN IPv4 addresses from the Sophos XML API.
-- Updates configured GoDaddy `A` records after WAN address changes.
-- Supports configurable polling, TTL, TLS verification, and private CAs.
+- Reads public IPv4 addresses from a selected Home Assistant entity.
+- Updates configured GoDaddy `A` records after public address changes.
+- Supports configurable polling and TTL.
 - Provides status sensors, connectivity sensors, and manual action buttons.

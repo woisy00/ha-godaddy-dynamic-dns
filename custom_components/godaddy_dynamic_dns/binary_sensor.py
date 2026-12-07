@@ -40,11 +40,11 @@ BINARY_SENSORS = (
         value_fn=lambda state: state.internet_available,
     ),
     DynamicDnsBinaryDescription(
-        key="firewall_available",
-        translation_key="firewall_available",
+        key="public_ip_entity_available",
+        translation_key="public_ip_entity_available",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda state: state.firewall_available,
+        value_fn=lambda state: state.public_ip_entity_available,
     ),
     DynamicDnsBinaryDescription(
         key="godaddy_api_available",
