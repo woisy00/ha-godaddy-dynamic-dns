@@ -8,8 +8,7 @@
         "data": {
           "public_ip_entity": "Public IP entity",
           "godaddy_api_url": "GoDaddy API URL",
-          "api_key": "GoDaddy API key",
-          "api_secret": "GoDaddy API secret",
+          "godaddy_pat": "GoDaddy Personal Access Token",
           "additional_records": "Records to update",
           "scan_interval": "Check interval (seconds)",
           "ttl": "DNS TTL (seconds)"
@@ -25,8 +24,7 @@
         "data": {
           "public_ip_entity": "Public IP entity",
           "godaddy_api_url": "GoDaddy API URL",
-          "api_key": "GoDaddy API key",
-          "api_secret": "GoDaddy API secret",
+          "godaddy_pat": "GoDaddy Personal Access Token",
           "additional_records": "Records to update",
           "scan_interval": "Check interval (seconds)",
           "ttl": "DNS TTL (seconds)"
@@ -35,7 +33,7 @@
     },
     "error": {
       "cannot_connect": "Could not read the public IP entity or connect to the GoDaddy API.",
-      "invalid_auth": "GoDaddy rejected the API key or secret.",
+      "invalid_auth": "GoDaddy rejected the Personal Access Token.",
       "invalid_records": "The record list is invalid. Use one full hostname per line."
     },
     "abort": {
@@ -49,15 +47,13 @@
         "data": {
           "public_ip_entity": "Public IP entity",
           "godaddy_api_url": "GoDaddy API URL",
-          "api_key": "GoDaddy API key",
-          "api_secret": "GoDaddy API secret",
+          "godaddy_pat": "GoDaddy Personal Access Token",
           "additional_records": "Records to update",
           "scan_interval": "Check interval (seconds)",
           "ttl": "DNS TTL (seconds)"
         },
         "data_description": {
-          "api_key": "The stored GoDaddy API key is shown in this password field.",
-          "api_secret": "The stored GoDaddy API secret is shown in this password field.",
+          "godaddy_pat": "The stored GoDaddy Personal Access Token is shown in this password field.",
           "public_ip_entity": "Select an entity whose state is the current public IPv4 address.",
           "additional_records": "Add, edit, or delete one full hostname per line. Examples: plex.example.net or espforge.lab.example."
         }

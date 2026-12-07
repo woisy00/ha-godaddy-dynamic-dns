@@ -8,11 +8,10 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
 from . import DynamicDnsConfigEntry
-from .const import CONF_API_KEY, CONF_API_SECRET
+from .const import CONF_GODADDY_PAT
 
 TO_REDACT = {
-    CONF_API_KEY,
-    CONF_API_SECRET,
+    CONF_GODADDY_PAT,
     "password",
     "username",
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+
+- Replace GoDaddy API key and secret credentials with a Personal Access Token.
+- Authenticate all GoDaddy DNS requests using the Bearer PAT header.
+- Migrate existing entries to reconfigure with a PAT.
+
 ## 1.4.0
 
 - Replace Sophos firewall discovery with a selectable public IP Home Assistant entity.

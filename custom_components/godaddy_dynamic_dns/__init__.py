@@ -9,11 +9,10 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import DynamicDnsApi
 from .const import (
-    CONF_API_KEY,
-    CONF_API_SECRET,
     CONF_ADDITIONAL_RECORDS,
     CONF_CONFIG_SCHEMA_VERSION,
     CONF_GODADDY_API_URL,
+    CONF_GODADDY_PAT,
     CONF_PUBLIC_IP_ENTITY,
     CONFIG_SCHEMA_FQDN_RECORDS,
     PLATFORMS,
@@ -28,7 +27,11 @@ async def async_migrate_entry(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> bool:
     """Migrate legacy configuration to FQDN records and entity-based IP lookup."""
-    if entry.data.get(CONF_CONFIG_SCHEMA_VERSION) == CONFIG_SCHEMA_FQDN_RECORDS and CONF_PUBLIC_IP_ENTITY in entry.data:
+    if (
+        entry.data.get(CONF_CONFIG_SCHEMA_VERSION) == CONFIG_SCHEMA_FQDN_RECORDS
+        and CONF_PUBLIC_IP_ENTITY in entry.data
+        and CONF_GODADDY_PAT in entry.data
+    ):
         return True
 
     records = format_config_records_for_display(
@@ -50,6 +53,8 @@ async def async_migrate_entry(
         "verify_ssl",
         "username",
         "password",
+        "api_key",
+        "api_secret",
     ):
         data.pop(legacy_key, None)
     data[CONF_CONFIG_SCHEMA_VERSION] = CONFIG_SCHEMA_FQDN_RECORDS
@@ -69,11 +74,14 @@ async def async_setup_entry(
         raise ConfigEntryError(
             "A public IP entity is required. Reconfigure the integration and select a sensor."
         )
+    if not entry.data.get(CONF_GODADDY_PAT):
+        raise ConfigEntryError(
+            "A GoDaddy Personal Access Token is required. Reconfigure the integration."
+        )
     api = DynamicDnsApi(
         async_get_clientsession(hass),
         godaddy_api_url=entry.data[CONF_GODADDY_API_URL],
-        api_key=entry.data[CONF_API_KEY],
-        api_secret=entry.data[CONF_API_SECRET],
+        godaddy_pat=entry.data[CONF_GODADDY_PAT],
     )
     coordinator = DynamicDnsCoordinator(hass, entry, api)
     await coordinator.async_load_state()

@@ -20,10 +20,9 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import DynamicDnsApi, DynamicDnsApiError, DynamicDnsAuthError
 from .const import (
     CONF_ADDITIONAL_RECORDS,
-    CONF_API_KEY,
-    CONF_API_SECRET,
     CONF_CONFIG_SCHEMA_VERSION,
     CONF_GODADDY_API_URL,
+    CONF_GODADDY_PAT,
     CONF_PRIMARY_RECORD_NAME,
     CONF_PRIMARY_RECORD_TYPE,
     CONF_PUBLIC_IP_ENTITY,
@@ -78,8 +77,7 @@ def _data_schema(defaults: dict[str, Any]) -> vol.Schema:
             ): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
             ),
-            _required(CONF_API_KEY, defaults): _text_password(),
-            _required(CONF_API_SECRET, defaults): _text_password(),
+            _required(CONF_GODADDY_PAT, defaults): _text_password(),
             _required(CONF_ADDITIONAL_RECORDS, defaults): selector.TextSelector(
                 selector.TextSelectorConfig(multiline=True)
             ),
@@ -107,8 +105,7 @@ def _options_schema(defaults: dict[str, Any]) -> vol.Schema:
             ): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
             ),
-            _required(CONF_API_KEY, defaults): _text_password(),
-            _required(CONF_API_SECRET, defaults): _text_password(),
+            _required(CONF_GODADDY_PAT, defaults): _text_password(),
             _required(CONF_ADDITIONAL_RECORDS, defaults): selector.TextSelector(
                 selector.TextSelectorConfig(multiline=True)
             ),
@@ -134,8 +131,7 @@ def _maintenance_data(
         CONF_CONFIG_SCHEMA_VERSION,
         CONF_PUBLIC_IP_ENTITY,
         CONF_GODADDY_API_URL,
-        CONF_API_KEY,
-        CONF_API_SECRET,
+        CONF_GODADDY_PAT,
     }
     option_keys = {CONF_ADDITIONAL_RECORDS, CONF_SCAN_INTERVAL, CONF_TTL}
     return (
@@ -178,8 +174,7 @@ async def _validate_input(hass: HomeAssistant, data: dict[str, Any]) -> None:
     api = DynamicDnsApi(
         async_get_clientsession(hass),
         godaddy_api_url=data[CONF_GODADDY_API_URL],
-        api_key=data[CONF_API_KEY],
-        api_secret=data[CONF_API_SECRET],
+        godaddy_pat=data[CONF_GODADDY_PAT],
     )
     godaddy_result = await api.async_get_record(
         primary_record.domain,

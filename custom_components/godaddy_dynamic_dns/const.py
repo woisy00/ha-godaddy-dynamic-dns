@@ -7,8 +7,7 @@ PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON]
 
 CONF_PUBLIC_IP_ENTITY = "public_ip_entity"
 CONF_GODADDY_API_URL = "godaddy_api_url"
-CONF_API_KEY = "api_key"
-CONF_API_SECRET = "api_secret"
+CONF_GODADDY_PAT = "godaddy_pat"
 CONF_TARGET_DOMAIN = "target_domain"
 CONF_PRIMARY_RECORD_TYPE = "primary_record_type"
 CONF_PRIMARY_RECORD_NAME = "primary_record_name"

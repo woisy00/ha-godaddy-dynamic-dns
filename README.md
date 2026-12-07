@@ -60,7 +60,7 @@ Search for **GoDaddy Dynamic DNS for Home Assistant**.
 The setup flow requests:
 
 - Public IP entity
-- GoDaddy API URL, key, and secret
+- GoDaddy API URL and Personal Access Token (PAT)
 - Records to update
 - Polling interval
 - DNS TTL
@@ -142,7 +142,9 @@ branding requires Home Assistant 2026.3 or newer.
 
 ## Version
 
-Current release: `1.4.0`
+The PAT needs permission to read and update DNS records in the GoDaddy Domains API.
+
+Current release: `1.4.1`
 
 ## License
 

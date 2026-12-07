@@ -37,14 +37,13 @@ class DynamicDnsApi:
         session: ClientSession,
         *,
         godaddy_api_url: str,
-        api_key: str,
-        api_secret: str,
+        godaddy_pat: str,
     ) -> None:
         self._session = session
         self._godaddy_api_url = godaddy_api_url.rstrip("/")
         self._headers = {
             "Accept": "application/json",
-            "Authorization": f"sso-key {api_key}:{api_secret}",
+            "Authorization": f"Bearer {godaddy_pat}",
         }
 
     async def async_check_internet(self) -> bool:
@@ -79,7 +78,7 @@ class DynamicDnsApi:
                 timeout=20,
             ) as response:
                 if response.status in (401, 403):
-                    raise DynamicDnsAuthError("GoDaddy rejected the API credentials")
+                    raise DynamicDnsAuthError("GoDaddy rejected the Personal Access Token")
                 response.raise_for_status()
                 payload = await response.json()
         except DynamicDnsAuthError:
@@ -121,7 +120,7 @@ class DynamicDnsApi:
                 timeout=20,
             ) as response:
                 if response.status in (401, 403):
-                    raise DynamicDnsAuthError("GoDaddy rejected the API credentials")
+                    raise DynamicDnsAuthError("GoDaddy rejected the Personal Access Token")
                 response.raise_for_status()
         except DynamicDnsAuthError:
             raise
